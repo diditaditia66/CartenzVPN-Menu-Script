@@ -1,0 +1,7 @@
+# system files
+/etc/
+/root/.ssh/
+*.pem
+*.key
+*.bak
+config.json

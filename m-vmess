@@ -1,0 +1,63 @@
+#!/bin/bash
+set -uo pipefail
+. /usr/lib/cartenz/ui.sh
+
+TITLE="CartenzVPN — VMess"
+SUB="Kelola akun VMess (WS / gRPC)"
+
+run_if_exists(){
+  local cmd="$1"; shift || true
+  if command -v "$cmd" >/dev/null 2>&1 || [[ -x "$cmd" ]]; then
+    clear
+    echo "[RUN] $cmd $*"
+    echo "----------------------------------------"
+    "$cmd" "$@"; rc=$?
+    echo; echo "(exit code: $rc)"
+  else
+    echo "Perintah tidak ditemukan: $cmd"
+  fi
+  echo; read -rp "Tekan ENTER untuk kembali ke menu..." _ || true
+}
+
+xr_list_vmess(){
+  clear
+  echo "[LIST] VMess"
+  echo "----------------------------------------"
+  printf "%-20s  %-10s\n" "USER" "EXPIRED"
+  printf "%-20s  %-10s\n" "--------------------" "----------"
+  grep -E '^[[:space:]]*###[[:space:]]+[[:graph:]]+[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}' /etc/xray/config.json \
+    | awk '{print $2, $3}' \
+    | awk '!seen[$0]++' \
+    | while read -r u e; do printf "%-20s  %-10s\n" "$u" "$e"; done
+  echo; read -rp "ENTER untuk kembali..." _ || true
+}
+
+while :; do
+  menu_ultra "$TITLE" "$SUB" \
+    "Add VMess" \
+    "Trial VMess" \
+    "Delete VMess" \
+    "Renew VMess (perpanjang)" \
+    "List akun VMess" \
+    "Reload Xray" \
+    "Kembali"
+  sel=$?
+  case "$sel" in
+    1) run_if_exists /usr/bin/add-ws ;;
+    2) run_if_exists /usr/bin/trialvmess ;;
+    3) run_if_exists /usr/bin/del-ws ;;
+    4) run_if_exists /usr/bin/renew-ws ;;
+    5) xr_list_vmess ;;
+    6) clear; echo "[RUN] systemctl reload xray"
+       echo "----------------------------------------"
+       systemctl reload xray || systemctl restart xray || true
+       echo; read -rp "ENTER..." _ ;;
+    7|255)
+	if [[ -x /usr/bin/menu ]]; then
+    	  exec /usr/bin/menu
+        else
+          exit 0
+        fi
+        ;;
+  esac
+done
